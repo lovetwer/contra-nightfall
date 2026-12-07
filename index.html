@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#050a0a" />
+  <meta name="description" content="CONTRA: NIGHTFALL — 一款使用 Three.js 打造的电影级 2.5D 横版闯关射击游戏。" />
+  <title>CONTRA: NIGHTFALL // 魂斗罗：夜幕突袭</title>
+</head>
+<body>
+  <div id="app">
+    <canvas id="game-canvas" aria-label="游戏画面"></canvas>
+
+    <div id="vignette" aria-hidden="true"></div>
+    <div id="damage-flash" aria-hidden="true"></div>
+    <div id="heal-flash" aria-hidden="true"></div>
+    <div id="scanlines" aria-hidden="true"></div>
+
+    <!-- ================= HUD ================= -->
+    <section id="hud" class="hud" aria-hidden="true">
+      <header class="hud-top">
+        <div class="hud-ident">
+          <span class="hud-ident-mark">C//NF</span>
+          <span class="hud-ident-line"></span>
+          <span class="hud-ident-text">NIGHTFALL PROTOCOL</span>
+        </div>
+
+        <div class="mission-track">
+          <div class="mission-track-head">
+            <span id="zone-index">01</span>
+            <span id="zone-name">黑暗丛林</span>
+            <span id="zone-progress-label">0%</span>
+          </div>
+          <div class="mission-track-rail">
+            <div id="mission-track-fill" class="mission-track-fill"></div>
+            <div id="checkpoint-marks" class="checkpoint-marks"></div>
+          </div>
+          <div class="mission-track-foot">
+            <span>SECTOR PROGRESS</span>
+            <span>目标：抵达黑曜堡垒</span>
+          </div>
+        </div>
+
+        <div class="hud-score">
+          <span class="hud-label">SCORE</span>
+          <span id="score-value">000000</span>
+          <span class="hud-best">BEST <b id="best-value">000000</b></span>
+        </div>
+      </header>
+
+      <div id="combo-panel" class="combo-panel">
+        <span class="combo-x">×<b id="combo-value">1</b></span>
+        <span class="combo-label">KILL CHAIN</span>
+        <div class="combo-timer"><i id="combo-timer-fill"></i></div>
+      </div>
+
+      <div id="objective-panel" class="objective-panel">
+        <span class="objective-kicker">当前任务</span>
+        <span id="objective-text">突破丛林防线</span>
+      </div>
+
+      <div id="boss-hud" class="boss-hud">
+        <div class="boss-hud-head">
+          <span class="boss-hud-alert">⚠ 高威胁目标</span>
+          <span class="boss-hud-name">TYRANT-07 <em>「暴君」</em></span>
+          <span id="boss-phase" class="boss-hud-phase">PHASE I</span>
+        </div>
+        <div class="boss-bar">
+          <i id="boss-bar-fill" class="boss-bar-fill"></i>
+          <div class="boss-bar-ticks"></div>
+          <div id="boss-phase-marks" class="boss-phase-marks"><i></i><i></i></div>
+        </div>
+        <div class="boss-hud-foot">
+          <span>CORE INTEGRITY</span>
+          <span>距离目标已进入交战范围</span>
+        </div>
+      </div>
+
+      <div class="hud-bottom">
+        <div class="operator-panel">
+          <div class="operator-portrait" aria-hidden="true">
+            <svg viewBox="0 0 64 64" fill="none">
+              <path d="M13 37c0-12 8-22 20-22s19 9 19 21v8H13v-7Z" stroke="currentColor" stroke-width="2"/>
+              <path d="M20 32c0-7 5-12 12-12s12 5 12 12M22 38h20M24 43v6M40 43v6" stroke="currentColor" stroke-width="2"/>
+              <path d="M16 25 9 18M48 25l7-7M29 32h7" stroke="currentColor" stroke-width="2"/>
+              <circle cx="32" cy="34" r="2.4" fill="currentColor"/>
+            </svg>
+          </div>
+          <div class="operator-data">
+            <div class="operator-head">
+              <span class="operator-call">ROOK</span>
+              <span class="operator-status"><i></i> 作战中</span>
+            </div>
+            <div class="health-row">
+              <div class="health-rail">
+                <div id="health-fill" class="health-fill"></div>
+                <div id="health-ghost" class="health-ghost"></div>
+                <div class="health-segments"></div>
+              </div>
+              <span id="health-value" class="health-value">100</span>
+            </div>
+            <div class="health-meta">
+              <span id="lives-label" class="lives-label"><i></i><i></i><i></i></span>
+              <span id="health-label">VITAL SIGNS / 生命体征</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="weapon-panel">
+          <div class="weapon-index" id="weapon-index">01</div>
+          <div class="weapon-data">
+            <span id="weapon-en" class="weapon-en">VULCAN RIFLE</span>
+            <span id="weapon-name" class="weapon-name">MK-II 突击步枪</span>
+            <div class="weapon-meta">
+              <span id="weapon-stat">RPM 600 / DMG 14</span>
+              <span class="weapon-ammo">∞</span>
+            </div>
+          </div>
+          <div id="weapon-glyph" class="weapon-glyph">
+            <svg viewBox="0 0 80 32" fill="none" aria-hidden="true">
+              <path d="M5 17h37l5-5h12l3 3h9l2 3-2 3H53l-4 4H36l-4-4H18l-3 7H8l3-7H5v-4Z" fill="currentColor" opacity=".9"/>
+              <path d="M31 11V7h14v4M22 13l5-5" stroke="currentColor" stroke-width="2"/>
+            </svg>
+          </div>
+          <div class="grenade-row">
+            <span class="grenade-icon">
+              <svg viewBox="0 0 20 20"><path d="M8 6h5v3H8zM5 9h11v7H5zM10 3h3v3h-3z" fill="currentColor"/></svg>
+            </span>
+            <span>E / 手雷</span>
+            <b id="grenade-count">×4</b>
+          </div>
+        </div>
+      </div>
+
+      <div id="hint-bar" class="hint-bar">
+        <span class="hint-key">A / D</span><span>移动</span>
+        <span class="hint-key">W / S</span><span>瞄准</span>
+        <span class="hint-key">J</span><span>射击</span>
+        <span class="hint-key">K</span><span>跳跃</span>
+        <span class="hint-key">SHIFT</span><span>冲刺</span>
+        <span class="hint-key">E</span><span>手雷</span>
+      </div>
+
+      <button id="mute-button" class="mute-button" type="button" aria-label="切换声音">
+        <svg class="icon-on" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4Z" fill="currentColor"/><path d="M16 8c1.8 1.7 1.8 6.3 0 8M19 5c3.5 3.5 3.5 10.5 0 14" stroke="currentColor" stroke-width="1.7" fill="none"/></svg>
+        <svg class="icon-off" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4Z" fill="currentColor"/><path d="m16 9 5 5m0-5-5 5" stroke="currentColor" stroke-width="1.7"/></svg>
+      </button>
+    </section>
+
+    <!-- ================= TOASTS / CINEMATICS ================= -->
+    <div id="toast-layer" class="toast-layer"></div>
+
+    <div id="zone-card" class="zone-card">
+      <div class="zone-card-rule"></div>
+      <div class="zone-card-kicker"><span id="zone-card-index">SECTOR 01</span><i></i><span>战区简报</span></div>
+      <h2 id="zone-card-title">黑暗丛林</h2>
+      <h3 id="zone-card-en">DARK JUNGLE</h3>
+      <p id="zone-card-desc">穿过被迷雾吞噬的边境丛林，摧毁敌军前哨。</p>
+      <div class="zone-card-rule"></div>
+    </div>
+
+    <div id="boss-intro" class="boss-intro">
+      <div class="boss-intro-inner">
+        <span class="boss-intro-kicker">警告 // WARNING // 警告</span>
+        <h2>暴君</h2>
+        <h3>TYRANT-07</h3>
+        <p>毁灭级自动战争机甲 · 核心反应堆已上线</p>
+        <div class="boss-intro-line"></div>
+      </div>
+    </div>
+
+    <div id="tutorial" class="tutorial">
+      <div class="tutorial-bracket"></div>
+      <span class="tutorial-kicker">战术提示 / FIELD MANUAL</span>
+      <strong>保持移动。利用八方向瞄准与冲刺规避火力。</strong>
+      <span>按 <b>J</b> 射击 · <b>K</b> 跳跃 · <b>SHIFT</b> 冲刺 · <b>W/S</b> 瞄准</span>
+    </div>
+
+    <div id="letterbox" class="letterbox"><i></i><i></i></div>
+
+    <!-- ================= TITLE ================= -->
+    <section id="title-screen" class="title-screen">
+      <div class="title-frame">
+        <header class="title-header">
+          <div class="title-classification"><span class="live-dot"></span> OPERATION NIGHTFALL <i>/</i> CLASSIFIED</div>
+          <div class="title-build">WEBGL BUILD <b>02.6</b> · LOCAL SESSION</div>
+        </header>
+
+        <div class="title-main">
+          <div class="title-eyebrow"><span></span> 魂斗罗 · 夜幕突袭 <span></span></div>
+          <h1 class="game-logo" data-text="CONTRA">
+            <span class="logo-contra">CONTRA</span>
+            <span class="logo-nightfall">NIGHTFALL</span>
+          </h1>
+          <p class="title-tagline">一腔孤勇，深入被战争吞噬的边境。<br/>在钢铁与藤蔓的废墟间，杀出一条血路。</p>
+
+          <div class="title-actions">
+            <button id="start-button" class="primary-button" type="button">
+              <span class="button-no">01</span>
+              <span class="button-copy"><b>开始行动</b><small>INITIATE MISSION</small></span>
+              <span class="button-arrow">→</span>
+            </button>
+            <div class="title-meta">
+              <span id="title-best">BEST SCORE <b>000000</b></span>
+              <span>行动人数 <b>1</b> / 难度 <b>突击兵</b></span>
+            </div>
+          </div>
+
+          <div class="control-grid">
+            <div class="control-grid-head"><span>键盘操作</span><i></i><span>FIELD CONTROLS</span></div>
+            <div class="control-item"><kbd>A</kbd><kbd>D</kbd><span>移动</span></div>
+            <div class="control-item"><kbd>W</kbd><kbd>S</kbd><span>八方向瞄准 / 下蹲</span></div>
+            <div class="control-item"><kbd>J</kbd><span>射击</span></div>
+            <div class="control-item"><kbd>K</kbd><span>跳跃</span></div>
+            <div class="control-item"><kbd>SHIFT</kbd><span>战术冲刺</span></div>
+            <div class="control-item"><kbd>E</kbd><span>破片手雷</span></div>
+          </div>
+        </div>
+
+        <footer class="title-footer">
+          <div class="title-footer-note">
+            <span class="footer-line"></span>
+            <span>建议佩戴耳机 · 推荐全屏体验</span>
+          </div>
+          <div class="title-footer-tags">
+            <span>2.5D RUN &amp; GUN</span>
+            <span>THREE.JS</span>
+            <span>PROCEDURAL AUDIO</span>
+          </div>
+          <div class="title-footer-hint">按 <b>ENTER</b> 开始</div>
+        </footer>
+      </div>
+    </section>
+
+    <!-- ================= LOADER ================= -->
+    <div id="loader" class="loader">
+      <div class="loader-inner">
+        <div class="loader-mark">C//NF</div>
+        <div class="loader-title">部署战术资源</div>
+        <div class="loader-bar"><i id="loader-fill"></i></div>
+        <div class="loader-meta"><span id="loader-status">正在建立战区……</span><span id="loader-percent">0%</span></div>
+      </div>
+    </div>
+
+    <!-- ================= PAUSE ================= -->
+    <section id="pause-screen" class="modal-screen pause-screen">
+      <div class="modal-panel">
+        <span class="modal-kicker">TACTICAL PAUSE</span>
+        <h2>行动暂停</h2>
+        <p>呼吸。调整节奏。然后继续。</p>
+        <div class="pause-actions">
+          <button id="resume-button" class="menu-button" type="button"><span>继续行动</span><b>RESUME</b></button>
+          <button id="restart-button" class="menu-button ghost" type="button"><span>重新部署</span><b>RESTART</b></button>
+          <button id="quit-button" class="menu-button ghost" type="button"><span>返回主菜单</span><b>ABORT</b></button>
+        </div>
+        <div class="pause-tip">提示：同时按住 <b>W</b> + <b>D</b> 向斜上方射击，可命中暴君的暴露核心。</div>
+      </div>
+    </section>
+
+    <!-- ================= GAME OVER ================= -->
+    <section id="gameover-screen" class="modal-screen end-screen gameover-screen">
+      <div class="end-frame">
+        <div class="end-topline"><span>行动代号 // NIGHTFALL</span><span>STATUS: KIA</span></div>
+        <div class="end-title-wrap">
+          <span class="end-eyebrow">任务失败</span>
+          <h2 class="end-title">MISSION<br/><em>FAILED</em></h2>
+        </div>
+        <div class="end-stats">
+          <div><span>SCORE</span><b id="go-score">000000</b></div>
+          <div><span>KILLS</span><b id="go-kills">00</b></div>
+          <div><span>ACCURACY</span><b id="go-accuracy">0%</b></div>
+          <div><span>TIME</span><b id="go-time">00:00</b></div>
+        </div>
+        <div class="end-actions">
+          <button id="retry-button" class="primary-button" type="button">
+            <span class="button-no">↻</span><span class="button-copy"><b>再次部署</b><small>REDEPLOY</small></span><span class="button-arrow">→</span>
+          </button>
+          <button id="go-title-button" class="text-button" type="button">返回主菜单 <span>ESC</span></button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= VICTORY ================= -->
+    <section id="victory-screen" class="modal-screen end-screen victory-screen">
+      <div class="end-frame">
+        <div class="end-topline"><span>行动代号 // NIGHTFALL</span><span>STATUS: OBJECTIVE COMPLETE</span></div>
+        <div class="victory-seal"><span>行动完成</span></div>
+        <div class="end-title-wrap">
+          <span class="end-eyebrow">黑曜堡垒已肃清</span>
+          <h2 class="end-title">SECTOR<br/><em>CLEARED</em></h2>
+        </div>
+        <p class="victory-quote">“他们以为钢铁不会倒下。<br/>他们忘了，是谁握着枪。”</p>
+        <div class="end-stats">
+          <div><span>FINAL SCORE</span><b id="win-score">000000</b></div>
+          <div><span>KILLS</span><b id="win-kills">00</b></div>
+          <div><span>ACCURACY</span><b id="win-accuracy">0%</b></div>
+          <div><span>TIME</span><b id="win-time">00:00</b></div>
+        </div>
+        <div class="end-actions">
+          <button id="again-button" class="primary-button" type="button">
+            <span class="button-no">01</span><span class="button-copy"><b>再次行动</b><small>RUN IT BACK</small></span><span class="button-arrow">→</span>
+          </button>
+          <button id="win-title-button" class="text-button" type="button">返回主菜单 <span>ESC</span></button>
+        </div>
+      </div>
+    </section>
+
+    <div id="fatal-error" class="fatal-error">
+      <h2>无法启动渲染器</h2>
+      <p>本游戏需要支持 WebGL 2 的现代浏览器。请开启硬件加速后重试。</p>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
